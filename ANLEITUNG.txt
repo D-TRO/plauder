@@ -1,0 +1,44 @@
+PLAUDER EINRICHTEN
+
+1. Online stellen
+   Die App liegt im GitHub-Repository D-TRO/plauder und läuft über GitHub Pages:
+   https://d-tro.github.io/plauder/
+   Diese Adresse nie ändern: Der Spielstand auf ihrem iPhone hängt daran.
+   Neue Fassung ausliefern: ./ausrollen.sh "Was ist neu", dann committen und pushen.
+   Nach ein paar Minuten holt sich ihre App die neue Fassung beim nächsten Öffnen selbst.
+
+2. Claude-Schlüssel erstellen
+   https://platform.claude.com öffnen, Guthaben aufladen, unter "API keys" einen Schlüssel nur für
+   diese App anlegen. Automatisches Aufladen ausgeschaltet lassen.
+   Mit Claude Max: in claude.ai unter Settings > Billing die monatlichen API-Credits aktivieren.
+   Den Schlüssel NIE in die Dateien schreiben, die Seite ist öffentlich.
+
+3. Aufs iPhone
+   QR-Code scannen und den drei Schritten folgen (Zum Home-Bildschirm). App über das Symbol öffnen, Namen eintragen.
+   Dann oben links auf den Buchstaben (Profil) > Geschenk-Bereich:
+   Schlüssel einfügen, Monatsbudget prüfen, Stationen ansehen, PIN setzen.
+   Danach auf der Startseite "Losreden" tippen (das macht sie selbst): ein
+   freies Gespräch von etwa fünf Minuten, aus dem die Einstufung entsteht.
+   Danach steht dort "Einfach reden", der freihändige Sprachmodus.
+   Stimme, Tempo und Art der Korrektur: Reglersymbol oben links im Gespräch.
+   Beim ersten Öffnen lädt die natürliche Stimme (rund 70 MB, einmalig, am
+   besten im WLAN). Bis dahin spricht die Stimme des Telefons.
+
+4. Mikrofon prüfen
+   Profil > Mikrofon > "Mikrofon testen", dann einen englischen Satz sagen.
+   Plauder erkennt Englisch direkt auf dem Handy. Beim ersten Mal lädt es dafür rund 40 MB (am besten im WLAN).
+   Klappt der Test nicht, steht dort eine Diagnosezeile. Notlösung: unter "Spracherkennung" auf
+   "Mikrofon der Tastatur" stellen und in den iPhone-Einstellungen die englische Tastatur hinzufügen.
+
+5. Später auf ihren eigenen Claude wechseln
+   Profil > Claude > "Mein eigener Claude", eigenen Schlüssel eintragen. Punkte und Preise bleiben.
+
+6. Daten sichern
+   Punkte, Wörter und Fehlermuster liegen nur auf ihrem iPhone. Löscht sie die App, sind sie weg.
+   Profil > Sicherung > Sichern, dann "In Dateien sichern" (iCloud Drive). Die App erinnert alle 30 Tage.
+   Neues Handy: App installieren, auf dem Startbildschirm "Ich habe eine Sicherung" antippen.
+   Der API-Schlüssel ist nicht in der Sicherung, ihn trägst du neu ein.
+
+Farbe: Profil > Farbe (Salbei oder Rosé).
+Ihr beruflicher Hintergrund steht im Profil und lässt sich dort jederzeit ändern.
+Lektionen, Szenen und Sätze stehen in content.js. Punkteregeln stehen oben in app.js.

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Plauder</title>
+<meta name="claude:search" content="Plauder ist eine Englisch-App für Fortgeschrittene von B2 bis C2: freier Sprachmodus mit gesprochenen Korrekturen, Einstufung im Gespräch, Rollenspiele für Beruf und Alltag, Vorträge und Pitches mit Feedback, automatischer Vokabeltrainer und Fehlermuster, Grammatik mit Begründung und kurze Spiele. Ruhiges, helles Design mit einem lebendigen Geleewesen als Figur, das auf Berührung, Stimme und Wörter reagiert, Wochenziel, Serie und Gutscheinen. Auch: Business English, Präsentationstraining, Sprachlern-App.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<!--pwa-->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Plauder">
+<!--/pwa-->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="page"></main>
+<nav id="tabs" aria-label="Bereiche" hidden></nav>
+<div id="sheet" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="content.js"></script>
+<script src="claude.js"></script>
+<script src="voice.js"></script>
+<script src="wesen.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

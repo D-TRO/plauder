@@ -1,0 +1,4 @@
+Spracherkennung auf dem Gerät:
+- Moonshine Tiny (English), Moonshine AI, MIT License, https://github.com/moonshine-ai/moonshine-js
+- ONNX Runtime Web, Microsoft, MIT License, https://github.com/microsoft/onnxruntime
+- Wortliste aus llama-tokenizer-js, belladore.ai, MIT License

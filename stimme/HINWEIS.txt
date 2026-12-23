@@ -1,0 +1,4 @@
+Natürliche Stimme: phonon-tts 0.10.0 (Gradium, MIT oder Apache-2.0), unverändert.
+Das Sprachmodell Phonon 31m und die Stimmen (gradium/phonon-voices, Apache-2.0) lädt die App
+beim ersten Start einmalig von huggingface.co, rund 70 MB, und behält sie auf dem Gerät.
+Gesprochen wird danach auf dem Handy, kein Text wird dafür verschickt.
