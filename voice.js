@@ -79,7 +79,7 @@ const Stimme = (() => {
           if (tot) return; if (halt.length) { const g = fuege(halt); setze(am_stueck ? dehne(g, tempo) : g); gespielt = true; } reihen.delete(s); if (!gespielt) throw new Error('kein Ton');
         } catch (e) { if (tot) return; natur.fehler = String((e && e.message) || e).slice(0, 140); kaputt = true; await rest(); if (!tot && !gespielt && synth) await aussprechen(t, bcp, tempo); }
       });
-    }, fertig: () => kette.then(rest), stopp() { tot = true; for (const s of reihen) s.cancel(); for (const q of quellen) { try { q.stop(); } catch {} } quellen.clear(); if (synth) synth.cancel(); } };
+    }, ton(x) { kette = kette.then(async () => { if (tot) return; if (await laeuftTon()) { if (!tot) setze(Math.abs(tempo - 1) > 0.02 ? dehne(x, tempo) : x); } else p.stumm = true; }); }, fertig: () => kette.then(rest), stopp() { tot = true; for (const s of reihen) s.cancel(); for (const q of quellen) { try { q.stop(); } catch {} } quellen.clear(); if (synth) synth.cancel(); } };
     async function rest() { let hier = -1, steht = 0; while (!tot && aus.currentTime < zeit) { await warte(Math.min(120, Math.max(15, (zeit - aus.currentTime) * 1000))); steht = aus.currentTime === hier ? steht + 1 : 0; hier = aus.currentTime; if (steht > 12) return; } }
     return p;
   }
@@ -96,7 +96,7 @@ const Stimme = (() => {
     geweckt = true;
     const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u);
   }
-  function still() { if (spieler) { spieler.stopp(); spieler = null; } if (synth) synth.cancel(); if (tts) Promise.resolve(tts.stop()).catch(() => {}); }
+  function still() { if (eigen) { const e = eigen; eigen = null; e(); } if (spieler) { spieler.stopp(); spieler = null; } if (synth) synth.cancel(); if (tts) Promise.resolve(tts.stop()).catch(() => {}); }
   const sitzung = (art) => { try { if (navigator.audioSession) navigator.audioSession.type = art; } catch {} };
   const warte = (ms) => new Promise((r) => setTimeout(r, ms));
   let auftrag = 0;
@@ -106,9 +106,47 @@ const Stimme = (() => {
     if (iphone && Date.now() - zuletztGehoert < 700) await warte(400);
     if (a !== auftrag || laeuft) return false;
     if (tts) { try { await tts.speak(text, { language: bcp, rate: Math.max(0.7, tempo), voice: /^(buttery|airy|glassy|rounded)$/.test(lieblings) ? lieblings : 'airy' }); return true; } catch (e) { if (e && e.code !== 'not_granted') return false; } }
-    if (naturAn(bcp)) { const s = spieler = naturSpieler(bcp, tempo); s.sage(text); await s.fertig(); return true; }
+    if (naturAn(bcp) && text.length <= 48) { const x = await kurzerTon(text, bcp); if (a !== auftrag) return false; if (x) { const s = spieler = naturSpieler(bcp, tempo); s.ton(x); await s.fertig(); if (!s.stumm) return a === auftrag; if (a !== auftrag) return false; } if (synth) return aussprechen(text, bcp, tempo); }
+    if (naturAn(bcp)) { const s = spieler = naturSpieler(bcp, tempo); s.sage(text); await s.fertig(); return a === auftrag; }
     if (!synth) return false;
     return aussprechen(text, bcp, tempo);
+  }
+  // Einzelne Wörter und Satzteile: am Stück berechnen und merken, damit wiederholtes Antippen sofort klingt.
+  const klaenge = new Map();
+  async function kurzerTon(text, bcp) {
+    const n = naturStimme(bcp), k = n + '|' + text; if (klaenge.has(k)) return klaenge.get(k);
+    try {
+      await naturHole(n); const x = await natur.motor.synth(text, { voice: n }), sr = natur.motor.sampleRate; let v = 0, b = x.length - 1;
+      while (v < b && Math.abs(x[v]) < 0.008) v++; while (b > v && Math.abs(x[b]) < 0.008) b--;
+      const sek = (b - v) / sr; if (sek < 0.12 || sek > 1.6 + text.length * 0.16) return null; // Unsinn erkannt: dann lieber die Telefonstimme
+      const y = x.slice(Math.max(0, v - sr * 0.04), Math.min(x.length, b + sr * 0.14)); klaenge.set(k, y); if (klaenge.size > 60) klaenge.delete(klaenge.keys().next().value); return y;
+    } catch (e) { natur.fehler = String((e && e.message) || e).slice(0, 140); return null; }
+  }
+
+  // ---------- Sich selbst hören: kurze Aufnahme, bleibt im Arbeitsspeicher ----------
+  let eigen = null;
+  function selbst({ los, pegel = () => {}, ende }) {
+    if (laeuft) laeuft.stop(); still(); auftrag++; sitzung('play-and-record');
+    let strom = null, rec = null, stoppt = false, vorbei = false, uhr, puls, mctx = null; const stuecke = [];
+    const schluss = (g, ton) => { if (vorbei) return; vorbei = true; clearTimeout(uhr); clearInterval(puls); if (strom) strom.getTracks().forEach((t) => t.stop()); if (mctx) mctx.close().catch(() => {}); if (laeuft === griff) laeuft = null; zuletztGehoert = Date.now(); sitzung('auto'); pegel(0); ende(g, ton); };
+    const griff = { stop() { if (vorbei) return; stoppt = true; if (rec && rec.state !== 'inactive') rec.stop(); else schluss('ab'); } }; laeuft = griff;
+    const bitte = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
+    (async () => {
+      try {
+        strom = await bitte; if (stoppt || vorbei) { strom.getTracks().forEach((t) => t.stop()); return; }
+        rec = new MediaRecorder(strom); rec.ondataavailable = (e) => { if (e.data && e.data.size) stuecke.push(e.data); }; rec.onerror = () => schluss('kaputt');
+        rec.onstop = async () => { try { const b = await new Blob(stuecke, { type: rec.mimeType }).arrayBuffer(), AC = window.AudioContext || window.webkitAudioContext; if (!aus) aus = new AC(); const x = await aus.decodeAudioData(b); schluss(x.duration > 0.25 ? 'fertig' : 'leer', x); } catch { schluss('kaputt'); } };
+        rec.start(); los(); uhr = setTimeout(() => griff.stop(), 20000);
+        try { const AC = window.AudioContext || window.webkitAudioContext; mctx = new AC(); const an = mctx.createAnalyser(), d = new Float32Array(an.fftSize = 512); mctx.createMediaStreamSource(strom).connect(an); puls = setInterval(() => { an.getFloatTimeDomainData(d); let e = 0; for (const v of d) e += v * v; pegel(Math.min(1, Math.sqrt(e / d.length) * 9)); }, 80); } catch {}
+      } catch (e) { const n = (e && e.name) || ''; schluss(/NotAllowed|Security/.test(n) ? 'verboten' : 'keinmikro'); }
+    })();
+    return griff;
+  }
+  async function spieleSelbst(ton) {
+    still(); const a = ++auftrag; sitzung('playback'); if (aus.state !== 'running') await Promise.race([aus.resume().catch(() => {}), warte(400)]); if (a !== auftrag) return false;
+    let max = 0; const d = ton.getChannelData(0); for (let i = 0; i < d.length; i += 3) max = Math.max(max, Math.abs(d[i]));
+    const q = aus.createBufferSource(), g = aus.createGain(); q.buffer = ton; g.gain.value = max > 0.01 ? Math.min(6, 0.75 / max) : 1; q.connect(g).connect(aus.destination);
+    return new Promise((ok) => { const fertig = () => { clearTimeout(u); ok(a === auftrag); }, u = setTimeout(fertig, ton.duration * 1000 + 1500); q.onended = fertig; eigen = () => { try { q.stop(); } catch {} }; q.start(); });
   }
   // Stimmen, die natürlichsten zuerst
   let lieblings = '';
@@ -313,7 +351,7 @@ const Stimme = (() => {
   function stopp() { if (laeuft) laeuft.stop(); }
 
   return {
-    laut, ladeNatur, naturNochmal, NATUR, naturStimme, get natur() { return natur; }, sprich, still, wecken, fluss, dialog, stimmen, nimm(uri) { lieblings = uri || ''; if (natur.zustand === 'bereit' && NATUR[lieblings]) naturHole(lieblings).catch(() => {}); }, claudeStimmen: async () => { try { return tts ? await tts.voices() : []; } catch { return []; } }, hoere, stopp, art, lade, iphone, android,
+    laut, ladeNatur, naturNochmal, NATUR, naturStimme, get natur() { return natur; }, sprich, still, wecken, fluss, selbst, spieleSelbst, get selbstMoeglich() { return !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !gesperrt; }, dialog, stimmen, nimm(uri) { lieblings = uri || ''; if (natur.zustand === 'bereit' && NATUR[lieblings]) naturHole(lieblings).catch(() => {}); }, claudeStimmen: async () => { try { return tts ? await tts.voices() : []; } catch { return []; } }, hoere, stopp, art, lade, iphone, android,
     get gesperrt() { return gesperrt; }, get laedt() { return !!w && !bereit; }, get fortschritt() { return fortschritt; }, get bereit() { return bereit; }, get ohrFehler() { return ohrTot; }, ohrMoeglich, browserMoeglich: !!SR,
     beobachte(f) { zuhoerer.add(f); return () => zuhoerer.delete(f); },
   };

@@ -42,3 +42,6 @@ PLAUDER EINRICHTEN
 Farbe: Profil > Farbe (Salbei oder Rosé).
 Ihr beruflicher Hintergrund steht im Profil und lässt sich dort jederzeit ändern.
 Lektionen, Szenen und Sätze stehen in content.js. Punkteregeln stehen oben in app.js.
+
+Aussprache üben: Jeden Satz mit Lautsprecher-Zeichen antippen, dann ganz, in Teilen oder Wort für Wort anhören.
+"Bin unsicher" merkt ein Wort vor, es liegt unter Wörter > Aussprache. Das Spiel dazu heißt Tricky Words.

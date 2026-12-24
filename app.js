@@ -1,5 +1,5 @@
 {
-const VERSION = '2026.12.24-1'; // muss zu version.json passen, beides setzt ausrollen.sh
+const VERSION = '2026.12.24-2'; // muss zu version.json passen, beides setzt ausrollen.sh
 let neueVersion = '', gefragt = 0;
 // ---------- Spielregeln ----------
 // Rund 5 Punkte pro Minute. Ein Tag zählt bis etwa eine Stunde, eine Woche bis etwa fünf.
@@ -17,7 +17,7 @@ let S = {
   name: '', stufe: 'B2', kontext: 'Kommunikation in einem großen Unternehmen, zurzeit zu Umwelt, Gesundheit und Sicherheit',
   proben: [], probeLauf: null, lektionen: {}, vortraege: {}, szenen: [], paket: {}, paketAm: '', gesehen: {}, wochen: {}, haptik: true,
   vok: [], muster: [], aus: {}, saetze: 0, gesichert: '', farbe: 'salbei', tippWort: false,
-  korr: 'sofort', geduld: 1, redeTempo: 1, stimme: '', untertitel: false, fakten: [], redeAnzahl: 0, xp: 0, tage: {}, serie: 0, joker: 0, letzter: '', karten: [], sterne: {}, chat: null, gutscheine: {},
+  satzArt: 'teil', letztes: null, korr: 'sofort', geduld: 1, redeTempo: 1, stimme: '', untertitel: false, fakten: [], redeAnzahl: 0, xp: 0, tage: {}, serie: 0, joker: 0, letzter: '', karten: [], sterne: {}, chat: null, gutscheine: {},
   akzent: 'en-GB', vorlesen: true, ton: true, direkt: true, ohr: 'auto',
   geber: { name: 'Darius', pin: '', preise: null },
 };
@@ -49,6 +49,7 @@ const PFADE = {
   star: 'M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z', flame: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1-3 0-6 2-9.500z', bolt: 'M13 2L5 13h6l-1 9 8-12h-6z',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', idea: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.4.4.5.8.5 1.100h6c0-.3.1-.7.5-1.100A6 6 0 0 0 12 3z', ask: 'M9 9a3 3 0 1 1 4 2.800c-.7.4-1 .8-1 1.700M12 17.500v.1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   blocks: 'M4 5h9v5H4zM15 5h5v5h-5zM4 13h5v6H4zM11 13h9v6h-9z', ear: 'M7 9a5 5 0 0 1 10 0c0 4-4 4-4 8a3 3 0 0 1-6 0M10 9.500a2 2 0 0 1 4 0', wave: 'M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4', eye: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L21 21', loop: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5',
+  flagge: 'M6 21V4h12l-3 4.500 3 4.500H6',
   key: 'M14.500 4a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11zM10.500 13.500L4 20M7 17l2.500 2.500M15 9h.1', pen: 'M4 20l1-5L16 4l4 4L9 19z',
 };
 function svg(html, kl, vb = '0 0 24 24') { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', vb); s.setAttribute('class', kl); s.setAttribute('aria-hidden', 'true'); s.innerHTML = html; return s; }
@@ -234,7 +235,7 @@ const FELD_WORDS = '{"en": base form or full expression, "de": German, "ex": sho
 // Aussprache: Wörter, die die Spracherkennung beim Nachsprechen nicht verstanden hat
 function hoerCheck(v, satz, de) {
   if (v.anteil < 0.5) return;
-  for (const [w, ok] of v.soll) { const k = teile(w).join(' '); if (k.length < 4) continue; const x = S.aus[k]; if (!ok) S.aus[k] = { n: (x ? x.n : 0) + 1, s: satz, de: de || '' }; else if (x && --x.n <= 0) delete S.aus[k]; }
+  for (const [w, ok] of v.soll) { const k = teile(w).join(' '); if (k.length < 4) continue; const x = S.aus[k]; if (!ok) S.aus[k] = { s: satz, de: de || '', ...x, n: (x ? x.n : 0) + 1 }; else if (x && x.n > 0 && --x.n <= 0 && !x.m) delete S.aus[k]; }
   sichern();
 }
 
@@ -481,7 +482,7 @@ function home() {
       r && h('button.serie.preisz', { onclick: () => gehe('gift') }, icon('gift'), h('span.grow', {}, h('span.row', {}, h('span.grow', {}, r.title), h('span.soft.s', {}, `noch ${zahl(r.at - S.xp)}`)), balken((S.xp - preisStart(r)) / (r.at - preisStart(r)), 'Fortschritt bis ' + r.title)), icon('next', 'chev'))),
     h('section.liste', {}, h('div.lk', {}, h('h3.grow', {}, 'Heute'), h('span.soft.s', {}, t.bonus ? 'Bonus geholt' : '+20 für alle drei')),
       ...aufgaben().map((a) => { const [txt, z] = AUFGABEN[a], n = Math.min(z, t.c[a] || 0); return h('div.zeile', {}, h('span.dot' + (n >= z ? '.on' : ''), {}, n >= z && icon('ok')), h('span.grow', {}, txt), h('span.soft.s', {}, `${n}/${z}`)); })),
-    allesFaellig() > 0 && wiederholKarte(),
+    allesFaellig() > 0 && wiederholKarte(), klangKarte(),
     h('section.liste', {}, h('div.lk', {}, h('h3', {}, 'Für dich')), zeile('mix', 'Daily Mix', 'Acht gemischte Aufgaben, vier Minuten', null, () => spiele('mix')), zeile('learn', l.title, l.de, marke(l.l), () => lektion(l)), zeile(naechst[0], naechst[1], naechst[2], null, naechst[3])),
     sicherungFaellig() && h('section.card', {}, h('h3', {}, 'Kurz sichern?'), h('p.soft', {}, 'Deine Punkte und Wörter liegen nur auf diesem Handy. Eine Sicherung dauert zehn Sekunden.'), h('button.btn.lite', { onclick: sicherungMachen }, 'Sicherung speichern')),
     !verbunden() && h('section.card', {}, h('p', {}, `Für Gespräche fehlt noch der Claude-Zugang. ${S.geber.name} richtet ihn im Profil ein.`), h('button.btn.lite', { onclick: profil }, 'Zum Profil')),
@@ -583,7 +584,7 @@ let V = null;
 
 function stimmRegie(v, letzter, n) {
   const grund = `You are Plauder, talking with ${S.name} in a live VOICE conversation. She is German. Everything you write before the marker ### is spoken aloud to her: natural spoken ${S.akzent === 'en-US' ? 'American' : 'British'} English only, no German, no lists, headings, emojis or symbols, numbers as words.
-Her words reach you through speech recognition and may be misheard. If something makes no sense, infer it from context or ask. Never correct what is probably a mishearing, and never mention punctuation or spelling. You cannot hear her accent, so never comment on pronunciation.`;
+Her words reach you through speech recognition and may be misheard. If something makes no sense, infer it from context or ask. Never correct what is probably a mishearing, and never mention punctuation or spelling. You cannot hear her accent, so never comment on how she pronounced something. But if she asks how a word or phrase is pronounced, say it clearly on its own, then once in a short sentence, and carry on.`;
   if (v.art === 'probe') return `${grund}
 This is a relaxed first chat to get a feel for her English. Never sound like an examiner: no corrections, no comments on her English. React briefly and genuinely, then ask one open thing at a time, 1 to 3 short sentences. Adapt: if she copes easily, get more abstract and nuanced; if she struggles, make it simpler. Across ${PROBE_ZUEGE} turns touch on: her days or work, something difficult she handled, an opinion with reasons, a hypothetical, how she would word something delicate.
 ${letzter ? 'This is the last turn: react, thank her warmly and say you will now take a quick look at how she did. No question.' : `This is turn ${n} of ${PROBE_ZUEGE}.`}
@@ -628,7 +629,7 @@ function stimmSeite(v) {
 }
 function phase(v, p, hilfe) {
   if (V !== v) return; v.phase = p; v.figur.className = 'kugel ' + p; zeigPegel(v.figur, 0); v.bot.w.zustand({ hoert: 'lauscht', denkt: 'hm', spricht: 'redet', pause: 'froh' }[p]);
-  const T = { hoert: ['Ich höre zu', 'Rede einfach. Ich merke, wenn du fertig bist.'], denkt: ['Moment', ''], spricht: ['', 'Tippe auf mich, um mich zu unterbrechen'], pause: ['Pause', 'Tippe auf mich, wenn es weitergehen soll'] }[p];
+  const T = { hoert: ['Ich höre zu', 'Rede einfach. Ich merke, wenn du fertig bist.'], denkt: ['Moment', ''], spricht: ['', S.untertitel && v.art !== 'probe' ? 'Tippe auf mich zum Unterbrechen, auf den Text zum Nachhören' : 'Tippe auf mich, um mich zu unterbrechen'], pause: ['Pause', 'Tippe auf mich, wenn es weitergehen soll'] }[p];
   v.lage.textContent = T[0]; v.hilfe.textContent = hilfe ?? T[1]; v.figur.setAttribute('aria-label', { hoert: 'Ich bin fertig mit Reden', spricht: 'Unterbrechen', pause: 'Weiterreden', denkt: 'Plauder denkt nach' }[p]);
   v.pause.replaceChildren(icon(p === 'pause' ? 'mic' : 'pause'), h('span', {}, p === 'pause' ? 'Weiter' : 'Pause')); if (p === 'hoert') klang('tick');
 }
@@ -644,7 +645,7 @@ async function sageDann(v, text) {
   if (V === v && v.lauf === l) { zeigStumm(v, f); hoeren(v); }
 }
 const zeigStumm = (v, f) => { if (f.stumm) { v.unter.hidden = false; untertitel(v); } }; // ohne Stimme wenigstens Text
-const untertitel = (v) => { const z = v.zuege.slice(-2); v.unter.replaceChildren(...z.map((x) => h(x.sie ? 'p.sie_' : 'p.du_', { lang: 'en' }, x.sie || x.du || ''))); };
+const untertitel = (v) => { const z = v.zuege.slice(-2); v.unter.replaceChildren(...z.map((x) => h(x.sie ? 'p.sie_' : 'p.du_', { lang: 'en', role: 'button', onclick: () => { const t = x.fix || x.sie || x.du; if (!t || v.art === 'probe') return; pausiere(v); satzBlatt(t, { de: x.de }); } }, x.sie || x.du || ''))); };
 function hoeren(v) {
   if (V !== v) return; const l = ++v.lauf; v.meld.replaceChildren(); let zug = null;
   setTimeout(() => {
@@ -699,11 +700,12 @@ function beendeReden(v) {
   S.redeAnzahl++; if (ich.length >= 4) { punkte(10); zaehle('reden'); } klang('sieg');
   const falsch = ich.filter((x) => x.fix), neu = [...new Set(ich.flatMap((x) => x.neu || []))].map(finde).filter(Boolean), min = Math.max(1, Math.round((Date.now() - v.start) / 60000)); let st = 0;
   if (v.m && MISSIONS.includes(v.m) && ich.length >= 4) { st = 1 + (v.ziele.length === v.m.goals.length ? 1 : 0) + ((ich.length - falsch.length) / ich.length >= 0.7 ? 1 : 0); S.sterne[v.m.id] = Math.max(S.sterne[v.m.id] || 0, st); } sichern();
+  merkGespraech(v.m ? v.m.title : 'Einfach reden', v.zuege.map((x) => (x.sie ? { i: 1, t: x.fix || x.sie, de: x.de } : { t: x.du }))); sichern();
   const ueben = falsch.filter((x) => x.de && wortzahl(x.fix) <= 16).map((x) => ({ en: x.fix, de: x.de }));
   voll(h('div.fin', { style: 'gap:16px' }, ich.length >= 6 && konfetti(), bot('jubel'), st > 0 && sterne(st), h('h1', {}, 'Lovely talking to you.'), h('p.soft', {}, `${min} ${min === 1 ? 'Minute' : 'Minuten'} geredet, ${zahl(w)} englische Wörter.${falsch.length ? '' : ' Und kein Fehler, der aufgefallen wäre.'}`),
-    falsch.length > 0 && h('div.card', {}, h('h3', {}, 'Das nimmst du mit'), falsch.slice(-6).map((x) => h('div.fixz', {}, h('p.en', { lang: 'en' }, x.fix), x.why && h('p.s.soft', {}, x.why), h('div.row', {}, h('button.mini', { onclick: () => echoBlatt(x.fix, x.de) }, icon('mic'), 'Nachsprechen'), h('button.mini', { onclick: () => ueberBlatt(x.fix, x.sie, x.topic && LESSONS.find((l) => l.id === x.topic)) }, icon('ask'), 'Warum?'))))),
+    falsch.length > 0 && h('div.card', {}, h('h3', {}, 'Das nimmst du mit'), falsch.slice(-6).map((x) => h('div.fixz', {}, hoerbar('.en', x.fix, x.de), x.why && h('p.s.soft', {}, x.why), h('div.row', {}, h('button.mini', { onclick: () => echoBlatt(x.fix, x.de) }, icon('mic'), 'Nachsprechen'), h('button.mini', { onclick: () => ueberBlatt(x.fix, x.sie, x.topic && LESSONS.find((l) => l.id === x.topic)) }, icon('ask'), 'Warum?'))))),
     neu.length > 0 && h('section.liste', { style: 'width:100%;text-align:left' }, h('div.lk', {}, h('h3', {}, 'Neu in deinen Wörtern')), neu.map(wortZeile)),
-    h('div.unten', {}, h('button.btn', { onclick: () => reden(v.m ? { m: v.m } : {}) }, icon('mic'), 'Weiterreden'), ueben.length > 0 && h('button.btn.lite', { onclick: () => runde(ueben, { titel: 'Nachbauen', zurueck: 'home' }) }, 'Fehlersätze nachbauen'), h('button.btn.lite', { onclick: () => gehe('home') }, 'Fertig'))));
+    h('div.unten', {}, h('button.btn', { onclick: () => reden(v.m ? { m: v.m } : {}) }, icon('mic'), 'Weiterreden'), S.letztes && h('button.btn.lite', { onclick: nachhoerBlatt }, icon('ton'), 'Gespräch nachhören'), ueben.length > 0 && h('button.btn.lite', { onclick: () => runde(ueben, { titel: 'Nachbauen', zurueck: 'home' }) }, 'Fehlersätze nachbauen'), h('button.btn.lite', { onclick: () => gehe('home') }, 'Fertig'))));
 }
 // Sagt, ob die natürliche Stimme schon da ist
 function naturLage() {
@@ -841,18 +843,18 @@ function ihres(x) {
     if (!x.de) { b.disabled = true; try { x.de = String((await Claude.frage('Übersetze ins Deutsche, locker und natürlich.', x.t, { de: 'die Übersetzung' })).de); sichern(); } catch (e) { toast(e.message); b.disabled = false; return; } b.disabled = false; }
     de.textContent = x.de; de.hidden = false;
   } }, 'Deutsch');
-  return h('div.her', {}, tippText(x.t), de, h('div.row', {}, h('button', { 'aria-label': 'Anhören', onclick: () => sprich(x.t) }, icon('ton')), h('button', { onclick: () => sprich(x.t, true) }, 'Langsam'), b));
+  return h('div.her', {}, tippText(x.t), de, h('div.row', {}, h('button', { 'aria-label': 'Anhören', onclick: () => sprich(x.t) }, icon('ton')), h('button', { onclick: () => satzBlatt(x.t, { de: x.de }) }, 'In Teilen'), b));
 }
 function meins(x) {
   if (!x.fertig) return h('div.me', {}, h('p', { lang: 'en' }, x.ich));
-  const besser = x.better && h('div.besser', {}, h('span.soft.s', {}, 'Eine Stufe souveräner'), h('p.en', { lang: 'en' }, x.better), x.nuance && h('p.soft.s', {}, x.nuance), h('div.row', {}, h('button.mini', { onclick: () => echoBlatt(x.better) }, icon('mic'), 'Nachsprechen'), h('button.mini', { onclick: () => ueberBlatt(x.better, x.ich) }, icon('ask'), 'Warum?')));
+  const besser = x.better && h('div.besser', {}, h('span.soft.s', {}, 'Eine Stufe souveräner'), hoerbar('.en', x.better), x.nuance && h('p.soft.s', {}, x.nuance), h('div.row', {}, h('button.mini', { onclick: () => echoBlatt(x.better) }, icon('mic'), 'Nachsprechen'), h('button.mini', { onclick: () => ueberBlatt(x.better, x.ich) }, icon('ask'), 'Warum?')));
   const lern = ((x.neu && x.neu.length) || (x.benutzt && x.benutzt.length) || x.muster) && h('div.gelernt', {}, x.muster && h('button', { onclick: () => musterBlatt(S.muster.find((m) => m.name === x.muster)) }, icon('loop'), `Schon öfter: ${x.muster}`), (x.benutzt || []).map((w) => h('button', { onclick: () => wortBlatt(w) }, icon('ok'), `Benutzt: ${w}`)), (x.neu || []).map((w) => h('button', { onclick: () => wortBlatt(w) }, icon('plus'), w)));
-  if (x.ok) return h('div.me', {}, h('p', { lang: 'en' }, x.ich), h('span.fine', {}, icon('ok'), 'Richtig'), besser && h('div.fixcard', {}, besser), lern);
+  if (x.ok) return h('div.me', {}, hoerbar('', x.ich), h('span.fine', {}, icon('ok'), 'Richtig'), besser && h('div.fixcard', {}, besser), lern);
   const v = vergleiche(x.fix, x.ich), platz = h('div'), kurz = wortzahl(x.fix) <= 16, lek = x.topic && LESSONS.find((l) => l.id === x.topic);
   const bau = kurz && h('button.mini', { onclick: () => { knoepfe.hidden = true; en.hidden = true; platz.replaceChildren(kacheln(x.fix, { fertig: (erst, gut) => { x.gebaut = true; S.chat.fixe++; en.hidden = false; if (gut) { punkte(3); funken(platz); } zaehle('fixed'); sichern(); sprich(x.fix); knoepfe.hidden = false; bau.remove(); } })); } }, icon('blocks'), 'Nachbauen +3');
-  const en = h('p.en', { lang: 'en' }, reihe(v.soll, 'mark'));
+  const en = hoerbar('.en', x.fix, x.de, reihe(v.soll, 'mark'));
   const knoepfe = h('div.row.wrap', {}, !x.gebaut && bau, h('button.mini', { onclick: () => echoBlatt(x.fix, x.de) }, icon('mic'), 'Nachsprechen'), h('button.mini', { onclick: () => ueberBlatt(x.fix, x.ich, lek) }, icon('ask'), 'Warum?'));
-  return h('div.me', {}, h('p', { lang: 'en' }, reihe(v.ist, 's')), h('div.fixcard', {}, en, x.why && h('p.s', {}, x.why), platz, knoepfe, besser), lern);
+  return h('div.me', {}, hoerbar('', x.fix, x.de, reihe(v.ist, 's')), h('div.fixcard', {}, en, x.why && h('p.s', {}, x.why), platz, knoepfe, besser), lern);
 }
 // Ausführliche Erklärung, nur wenn sie gefragt ist
 const erklaert = new Map();
@@ -879,11 +881,11 @@ function abschluss() {
   const c = S.chat, m = missionVon(c), ich = c.zuege.filter((x) => x.fertig), falsch = ich.filter((x) => !x.ok), sauber = ich.length && (ich.length - falsch.filter((x) => !x.gebaut).length) / ich.length >= 0.7;
   const st = 1 + (c.ziele.length === m.goals.length ? 1 : 0) + (sauber ? 1 : 0);
   if (!c.szene) S.sterne[m.id] = Math.max(S.sterne[m.id] || 0, st);
-  S.chat = null; punkte(10); zaehle('reden'); klang('sieg'); Stimme.still();
+  merkGespraech(m.title, c.zuege.map((x) => (x.ich ? { i: 1, t: x.fix || x.ich, de: x.de } : { t: x.t, de: x.de }))); S.chat = null; punkte(10); zaehle('reden'); klang('sieg'); Stimme.still();
   const ueben = falsch.filter((x) => !x.gebaut && x.de && wortzahl(x.fix) <= 16).map((x) => ({ en: x.fix, de: x.de })), stark = ich.filter((x, i) => x.better && ich.findIndex((y) => y.better === x.better) === i).slice(-3), s = sterne(st);
   voll(h('div.fin', {}, st === 3 && konfetti(), bot('jubel'), s, h('h1', {}, ['Good start.', 'Nicely done.', 'Brilliant.'][st - 1]),
     h('p.soft', {}, `${ich.length} Beiträge, ${ich.length - falsch.length} davon fehlerfrei. ${c.ziele.length} von ${m.goals.length} Zielen erreicht.`), st < 3 && h('p.s.soft', {}, c.ziele.length < m.goals.length ? 'Für den nächsten Stern: alle drei Ziele ansprechen.' : 'Für den nächsten Stern: korrigierte Sätze nachbauen.'),
-    stark.length > 0 && h('div.card', {}, h('h3', {}, 'Nimm das mit'), stark.map((x) => h('p.en', { lang: 'en' }, x.better))), h('div.unten', {}, ueben.length > 0 && h('button.btn', { onclick: () => runde(ueben, { titel: 'Nachbauen', zurueck: 'home' }) }, ueben.length === 1 ? 'Fehlersatz nachbauen' : `${ueben.length} Fehlersätze nachbauen`), h('button.btn' + (ueben.length ? '.lite' : ''), { onclick: () => gehe('home') }, 'Fertig'))));
+    stark.length > 0 && h('div.card', {}, h('h3', {}, 'Nimm das mit'), stark.map((x) => hoerbar('.en', x.better))), h('div.unten', {}, ueben.length > 0 && h('button.btn', { onclick: () => runde(ueben, { titel: 'Nachbauen', zurueck: 'home' }) }, ueben.length === 1 ? 'Fehlersatz nachbauen' : `${ueben.length} Fehlersätze nachbauen`), S.letztes && h('button.btn.lite', { onclick: nachhoerBlatt }, icon('ton'), 'Gespräch nachhören'), h('button.btn' + (ueben.length ? '.lite' : ''), { onclick: () => gehe('home') }, 'Fertig'))));
   [...s.children].forEach((x, i) => { plopp(x, 250 + i * 190); if (i < st) setTimeout(() => { klang('stern'); funken(x); }, 330 + i * 190); });
 }
 const konfetti = () => h('div.konf', { 'aria-hidden': 'true' }, [...Array(30)].map((_, i) => h('i', { style: `background:${['#79c297', '#f3a9bd', '#ffd37a', '#9cc9ee'][i % 4]};left:${(Math.random() * 100).toFixed(1)}%;animation-delay:${(Math.random() * 0.7).toFixed(2)}s;animation-duration:${(1.8 + Math.random() * 1.3).toFixed(2)}s` })));
@@ -891,9 +893,123 @@ const konfetti = () => h('div.konf', { 'aria-hidden': 'true' }, [...Array(30)].m
 function urteil(v) { return v.genau ? 'Perfekt.' : v.anteil >= 0.75 ? 'Fast. Die markierten Wörter fehlen noch.' : v.anteil >= 0.4 ? 'Ein Teil sitzt schon. Hör noch mal rein.' : 'Hör noch mal genau hin.'; }
 function echoBlatt(en, de) {
   const aus = h('div', { 'aria-live': 'polite' });
-  blatt('Nachsprechen', h('p.big', { lang: 'en' }, en), de && h('p.soft', {}, de), h('div.row', {}, h('button.pill', { onclick: () => sprich(en) }, icon('ton'), 'Anhören'), h('button.pill', { onclick: () => sprich(en, true) }, 'Langsam')), aus,
+  blatt('Nachsprechen', hoerbar('.big', en, de), de && h('p.soft', {}, de), h('div.row', {}, h('button.pill', { onclick: () => sprich(en) }, icon('ton'), 'Anhören'), h('button.pill', { onclick: () => sprich(en, true) }, 'Langsam')), aus,
     eingabe({ platz: 'Sprich den Satz nach', direkt: true, senden: (t, laut) => { const v = vergleiche(en, t); zaehle('say'); if (laut) hoerCheck(v, en, de); klang(v.genau ? 'gut' : 'nein'); const k = h('div.verdict.' + (v.genau ? 'gut' : 'fast'), {}, h('p.res', { lang: 'en' }, reihe(v.soll, 'u')), h('b', {}, urteil(v))); aus.replaceChildren(k); plopp(k); if (v.genau) funken(k); } }));
 }
+// ---------- Aussprache zum Selberlernen: anhören, in Teilen, langsam, merken, sich selbst hören ----------
+// Bewertet wird nichts. Sie hört, vergleicht und entscheidet selbst, was noch unsicher ist.
+const klangKey = (t) => String(t).split(/\s+/).flatMap(teile).join(' ');
+const pur = (t) => String(t).trim().replace(/^[\s"“„'(–—-]+(?=[\w])|[\s,;:.!"”)–—-]+$/g, '');
+const markiert = (t) => { const x = S.aus[klangKey(t)]; return !!(x && x.m); };
+const markierte = () => Object.values(S.aus).filter((x) => x.m).sort((a, b) => (a.am > b.am ? 1 : a.am < b.am ? -1 : 0) || a.fach - b.fach);
+const klangDran = () => markierte().filter((x) => x.am <= heute());
+function merkeKlang(t, satz, de, an = !markiert(t)) {
+  const k = klangKey(t), x = S.aus[k]; if (!k) return false;
+  if (an) S.aus[k] = { ...x, n: x ? x.n : 0, m: 1, w: pur(t).slice(0, 160), s: String(satz || t).slice(0, 220), de: de || (x && x.de) || '', fach: 0, am: heute() };
+  else if (x) { if (x.n > 1) { x.m = 0; } else delete S.aus[k]; }
+  sichern(); return an;
+}
+const kennKlang = (t) => KLANG.find((x) => klangKey(x.w) === klangKey(t));
+const lautschrift = (x) => (S.akzent === 'en-US' && x.us) || x.o[0];
+function markKnopf(t, satz, de, danach) {
+  const b = h('button.mini.merk', { onclick: () => { const an = merkeKlang(t, satz, de); klang('tick'); mal(); toast(an ? 'Gemerkt. Liegt unter Wörter, Aussprache.' : 'Nicht mehr gemerkt.'); if (danach) danach(an); } });
+  const mal = () => { const an = markiert(t); b.setAttribute('aria-pressed', String(an)); b.replaceChildren(icon('flagge'), an ? 'Unsicher' : 'Bin unsicher'); }; mal(); return b;
+}
+// Zerlegt Text in Sätze und Sätze in Sinneinheiten, wie man sie beim Sprechen gruppiert
+function saetze(t) {
+  const roh = String(t).replace(/\s+/g, ' ').trim().split(/(?<=[.!?…]["'”’)]*)(?<!\b(?:Mr|Ms|Mrs|Dr|St|vs|e\.g|i\.e|etc)\.)\s+(?=["'“‘(]*[A-Z0-9])/), l = [];
+  for (const s of roh) { if (l.length && wortzahl(l[l.length - 1]) < 3) l[l.length - 1] += ' ' + s; else l.push(s); }
+  if (l.length > 1 && wortzahl(l[l.length - 1]) < 3) { const s = l.pop(); l[l.length - 1] += ' ' + s; }
+  return l.filter((x) => /[a-z0-9]/i.test(x));
+}
+const VOR = /^(and|but|or|because|if|when|while|although|though|that|which|who|whether|before|after|until|since|so|than|to|for|with|without|about|from|in|on|at|by|into|as|of|where|how|what)$/i;
+const KLEBT = /^(a|an|the|to|of|in|on|at|for|with|by|from|as|and|but|or|if|so|than|that|which|who|when|while|my|your|his|her|its|our|their|this|these|those|some|any|no|very|more|most|is|are|was|were|be|been|am|have|has|had|do|does|did|will|would|can|could|should|may|might|must|not|i|you|he|she|it|we|they|i'm|i've|i'd|i'll|it's|that's|don't|didn't|a\s?few)$/i;
+function haeppchen(satz) {
+  const w = satz.split(' ').filter(Boolean), l = []; let k = []; const kern = (x) => (x || '').toLowerCase().replace(/[^a-z']/g, ''), raus = () => { if (k.length) l.push(k); k = []; };
+  w.forEach((x, i) => {
+    if (!/[a-z0-9]/i.test(x)) { (k.length ? k : l[l.length - 1] || k).push(x); if (/[—–-]/.test(x) && k.length > 1) raus(); return; }
+    if (k.length >= 3 && w.length - i >= 2 && VOR.test(kern(x)) && !KLEBT.test(kern(k[k.length - 1]))) raus();
+    k.push(x); if (/[,;:.!?…]["'”’)]*$/.test(x) || (k.length >= 7 && w.length - i > 2 && !KLEBT.test(kern(x)))) raus();
+  }); raus();
+  for (let i = 0; i < l.length; i++) if (l[i].length === 1 && l.length > 1) { const j = i + 1 < l.length && (i === 0 || /[.!?]$/.test(l[i - 1][l[i - 1].length - 1]) || l[i + 1].length < 4) ? i + 1 : i - 1; if (j > i) l[j].unshift(...l[i]); else l[j].push(...l[i]); l.splice(i--, 1); }
+  return l.map((x) => x.join(' '));
+}
+// Gleich geschrieben, verschieden gesprochen: allein wäre unklar, welche Fassung gemeint ist
+const DOPPEL = /^(read|lead|live|lives|wind|tear|close|use|used|record|present|object|project|produce|content|contract|conduct|increase|export|import|minute|bow|row|excuse|separate|estimate|desert|refuse|does|resume|perfect)$/i;
+const sagTeil = (t, langsam) => { const n = wortzahl(t); return Stimme.sprich(pur(t) + (/\?["'”’)]*$/.test(t) && !/\?$/.test(pur(t)) ? '?' : ''), S.akzent, langsam ? (n < 3 ? 0.6 : 0.65) : n < 3 ? 0.85 : 1); };
+const tipps = new Map();
+async function klangTipp(t, satz) {
+  const k = klangKey(t), da = kennKlang(t); if (da) return { silben: lautschrift(da), tipp: da.t }; if (S.aus[k] && S.aus[k].tipp) return S.aus[k].tipp; if (tipps.has(k)) return tipps.get(k);
+  const d = await Claude.frage(`Du hilfst einer Deutschen (Englisch ${S.stufe}) bei der englischen Aussprache, Zielakzent ${S.akzent === 'en-US' ? 'amerikanisch' : 'britisch'}. Sei genau.`, `Ausdruck: ${pur(t)}\nSatz: ${satz}`, { silben: 'Aussprache des Ausdrucks in einfacher englischer Lautschrift, Silben mit Bindestrich, betonte Silbe in GROSSBUCHSTABEN, Beispiel für receipt: ri-SEET', ipa: 'IPA in Schrägstrichen', tipp: 'worauf eine Deutsche hier achten sollte: stumme Buchstaben, Betonung, ungewohnte Laute oder Verbindungen; Deutsch, "du", höchstens 20 Wörter' });
+  const x = { silben: String(d.silben || '').slice(0, 80), ipa: String(d.ipa || '').slice(0, 80), tipp: String(d.tipp || '').slice(0, 200) }; tipps.set(k, x); if (S.aus[k]) { S.aus[k].tipp = x; sichern(); } return x;
+}
+function selbstKarte(vorbild) { // aufnehmen, dann im Wechsel mit Plauder anhören
+  let ton = null, an = false; const info = h('p.soft.s', { role: 'status' }, 'Nimm dich auf und hör den Unterschied selbst. Die Aufnahme wird nicht gespeichert.');
+  const knopf = h('button.mini.auf', {}), beide = h('button.mini', { hidden: true }, icon('loop'), 'Im Wechsel'), ich = h('button.mini', { hidden: true }, icon('ton'), 'Nur ich');
+  const mal = () => { knopf.classList.toggle('an', an); knopf.replaceChildren(icon(an ? 'stop' : 'mic'), an ? 'Fertig' : ton ? 'Neu aufnehmen' : 'Aufnehmen'); beide.hidden = ich.hidden = an || !ton; };
+  knopf.onclick = () => {
+    if (an) { Stimme.stopp(); return; } klang('tick'); an = true; mal(); info.textContent = 'Moment'; let griff;
+    griff = Stimme.selbst({ los: () => { info.textContent = `Jetzt du: „${pur(vorbild())}“`; }, pegel: (p) => zeigPegel(knopf, p), ende: (g, t) => {
+      an = false; if (!knopf.isConnected) return; if (g === 'fertig') { ton = t; info.textContent = 'Erst Plauder, dann du:'; mal(); wechsel(); return; } mal();
+      if (g === 'verboten' || g === 'keinmikro') info.textContent = mikText(g); else info.textContent = g === 'ab' ? 'Abgebrochen.' : 'Da war nichts zu hören. Versuch es noch einmal.';
+    } }); return griff;
+  };
+  const wechsel = async () => { if (await sagTeil(vorbild()) && knopf.isConnected) await Stimme.spieleSelbst(ton); };
+  beide.onclick = wechsel; ich.onclick = () => Stimme.spieleSelbst(ton); mal();
+  return h('div.card', {}, h('h3', {}, 'Hör dich selbst'), info, h('div.row.wrap', {}, knopf, beide, ich));
+}
+// Das Hörblatt: Jeder Satz lässt sich ganz, in Teilen oder Wort für Wort antippen.
+function satzBlatt(text, o = {}) {
+  Stimme.wecken(); const liste = saetze(text); if (!liste.length) return; const de = liste.length === 1 ? o.de : ''; let nr = 0, langsam = false, lauf = 0, gew = null, kette = false, art = o.wort && wortzahl(o.wort) === 1 ? 'wort' : ['satz', 'teil', 'wort'].includes(S.satzArt) ? S.satzArt : 'teil';
+  const satzP = h('p.big.worte', { lang: 'en' }), karte = h('div'), blaettern = h('div.row.blaettern', { hidden: liste.length < 2 }), segm = h('div.segm', { role: 'group', 'aria-label': 'Was willst du hören?' }), lage = h('p.soft.s', { role: 'status' });
+  const da = (l) => l === lauf && $('#sheet').contains(satzP), einheiten = () => [...satzP.querySelectorAll('.u')];
+  const stop = () => { lauf++; kette = false; Stimme.still(); einheiten().forEach((x) => x.classList.remove('an')); lage.textContent = ''; knoepfe(); };
+  const spiel = async (els, t) => { stop(); const l = lauf; els.forEach((x) => x.classList.add('an')); await sagTeil(t, langsam); if (da(l)) els.forEach((x) => x.classList.remove('an')); };
+  const alles = () => { waehl(null); spiel(art === 'satz' ? einheiten() : [], liste[nr]); };
+  const waehl = (t, el) => {
+    gew = t; einheiten().forEach((x) => x.classList.toggle('gew', x === el)); if (!t) { karte.replaceChildren(); return; }
+    const tipp = h('div'), kenn = () => { const x = kennKlang(t) ? { silben: lautschrift(kennKlang(t)), tipp: kennKlang(t).t } : (S.aus[klangKey(t)] || {}).tipp || tipps.get(klangKey(t)); return x; };
+    const zeig = (x) => tipp.replaceChildren(h('p', {}, h('b', { lang: 'en' }, x.silben), x.ipa && h('span.soft', {}, '  ' + x.ipa)), h('p.s.soft', {}, x.tipp));
+    const hol = async () => { tipp.replaceChildren(punkteLaden()); try { zeig(await klangTipp(t, liste[nr])); } catch (e) { tipp.replaceChildren(oops(e, hol)); } }, wie = !kenn() && verbunden() && wortzahl(t) <= 6 && h('button.mini', { onclick: () => { wie.remove(); hol(); } }, icon('ask'), 'Wie spricht man das?');
+    if (kenn()) zeig(kenn());
+    karte.replaceChildren(h('div.card', {}, h('p.res', { lang: 'en' }, pur(t)), tipp, h('div.row.wrap', {}, h('button.mini', { onclick: () => spiel(el && el.isConnected ? [el] : [], t) }, icon('ton'), 'Noch mal'), markKnopf(t, liste[nr], de, () => { if (el) el.classList.toggle('merkt', markiert(t)); }), wie)));
+  };
+  const tipp_ = (el, t) => { klang('tick'); waehl(t, el); const allein = art === 'wort' && DOPPEL.test(pur(t)); spiel([el], allein ? haeppchen(liste[nr]).find((x) => x.split(' ').some((y) => pur(y) === pur(t))) || t : t); };
+  const malSatz = () => {
+    const s = liste[nr], teile_ = art === 'satz' ? [s] : art === 'wort' ? s.split(' ') : haeppchen(s); satzP.className = 'big worte ' + art;
+    satzP.replaceChildren(...teile_.flatMap((t, i) => [i ? ' ' : '', /[a-z0-9]/i.test(t) ? h('span.u' + (markiert(t) ? '.merkt' : ''), { role: 'button', tabIndex: 0, onclick: (e) => tipp_(e.currentTarget, t), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tipp_(e.currentTarget, t); } } }, t) : t]));
+    segm.replaceChildren(h('i.daumen', { style: `width:calc((100% - 6px)/3);transform:translateX(${['satz', 'teil', 'wort'].indexOf(art) * 100}%)` }), ...[['satz', 'Ganz'], ['teil', 'In Teilen'], ['wort', 'Wörter']].map(([k, t]) => h('button', { 'aria-pressed': String(art === k), onclick: () => { if (art === k) return; klang('tick'); stop(); art = S.satzArt = k; sichern(); waehl(null); malSatz(); } }, t)));
+    blaettern.replaceChildren(h('button.ic.f', { 'aria-label': 'Voriger Satz', disabled: !nr, onclick: () => geh(-1) }, icon('back')), h('span.grow.soft.s', { style: 'text-align:center' }, `Satz ${nr + 1} von ${liste.length}`), h('button.ic.f', { 'aria-label': 'Nächster Satz', disabled: nr >= liste.length - 1, onclick: () => geh(1) }, icon('next')));
+  };
+  const geh = (d) => { klang('tick'); stop(); nr += d; waehl(null); malSatz(); beweg(satzP, [{ transform: `translateX(${d * 24}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 260); alles(); };
+  // Satz Stück für Stück, dazwischen Zeit zum lauten Nachsprechen
+  const pausen = async () => {
+    if (kette) { stop(); return; } if (art !== 'teil') { art = 'teil'; malSatz(); } waehl(null); stop(); kette = true; knoepfe(); const l = lauf;
+    for (const el of einheiten()) { einheiten().forEach((x) => x.classList.toggle('an', x === el)); lage.textContent = 'Hör zu'; el.scrollIntoView({ block: 'nearest' }); const t = el.textContent; await sagTeil(t, langsam); if (!da(l)) return; lage.textContent = 'Jetzt du'; await new Promise((ok) => setTimeout(ok, 900 + wortzahl(t) * (langsam ? 560 : 400))); if (!da(l)) return; }
+    lage.textContent = 'Und jetzt am Stück'; einheiten().forEach((x) => x.classList.add('an')); await sagTeil(liste[nr], langsam); if (da(l)) stop();
+  };
+  const reihe_ = h('div.row.wrap'), knoepfe = () => reihe_.replaceChildren(h('button.pill', { onclick: alles }, icon('ton'), 'Ganzer Satz'), h('button.pill', { 'aria-pressed': String(langsam), onclick: () => { langsam = !langsam; klang('tick'); knoepfe(); } }, 'Langsam'), h('button.pill', { 'aria-pressed': String(kette), onclick: pausen }, icon(kette ? 'stop' : 'pause'), kette ? 'Stopp' : 'Zum Nachsprechen'));
+    malSatz(); knoepfe();
+  blatt('Anhören', o.zurueck && h('button.link.links', { onclick: () => { stop(); o.zurueck(); } }, icon('back'), 'Zurück zum Gespräch'), segm, blaettern, satzP, de && h('p.soft', {}, de), reihe_, lage, karte, Stimme.selbstMoeglich && selbstKarte(() => gew || liste[nr]));
+  if (o.wort) { const el = einheiten().find((x) => klangKey(x.textContent) === klangKey(o.wort)); waehl(o.wort, el); spiel(el ? [el] : [], o.wort); } else alles();
+}
+// Ein Satz irgendwo in der App, den man antippen und anhören kann
+const hoerbar = (kl, text, de, ...k) => h('p' + kl + '.hoerbar', { lang: 'en', role: 'button', tabIndex: 0, onclick: () => { klang('tick'); satzBlatt(text, { de }); }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); satzBlatt(text, { de }); } } }, k.length ? k : text, '\u00a0', icon('ton'));
+const merkGespraech = (titel, z) => { if (z.some((x) => x.i)) S.letztes = { am: heute(), titel, z: z.slice(-40).map((x) => ({ ...x, t: String(x.t || '').slice(0, 900) })).filter((x) => x.t) }; };
+function nachhoerBlatt() {
+  const g = S.letztes; if (!g) return;
+  blatt('Zum Nachhören', h('p.soft', {}, 'Tippe auf eine Stelle und hör sie dir an, ganz oder in Teilen. Deine Sätze stehen hier in der verbesserten Fassung.'), h('section.liste', {}, g.z.map((x) => h('button.zeile', { onclick: () => { klang('tick'); satzBlatt(x.t, { de: x.de, zurueck: nachhoerBlatt }); } }, h('span.grow', {}, h('span.soft.s', {}, x.i ? 'Du' : 'Plauder'), h('span.b', { lang: 'en' }, x.t)), icon('ton', 'chev')))));
+}
+const mitWort = (satz, wort) => { const i = satz.toLowerCase().indexOf(String(wort).toLowerCase()); return i < 0 ? [satz] : [satz.slice(0, i), h('mark', {}, satz.slice(i, i + wort.length)), satz.slice(i + wort.length)]; };
+function klangUeben(zurueck = seite) { const l = klangDran(), alle = l.length ? l : markierte(); if (alle.length) runde(alle.slice(0, 8).map((x) => ({ selbst: x })), { titel: 'Aussprache', zurueck, wort: 'klangen gut' }); }
+// Karte auf der Startseite: jeden Tag ein kniffliges Wort, oder eins, das sie sich gemerkt hat
+function klangKarte() {
+  const n = klangDran().length, f = FOLGE[S.stufe], l = KLANG.filter((x) => f.includes(x.l)), tag_ = Math.floor(Date.parse(heute()) / 864e5), x = l[(tag_ * 7) % l.length];
+  const los = async (e) => { const b = e.currentTarget; huepf(b); if (await sagTeil(x.w) && b.isConnected) await sprich(x.en); };
+  return h('section.card', {}, h('div.row', {}, h('button.play.klein__', { 'aria-label': `${x.w} anhören`, onclick: los }, icon('ton')), h('div.grow', {}, h('span.soft.s', {}, 'Klang des Tages'), h('h3', { lang: 'en' }, x.w, h('span.soft.laut', {}, lautschrift(x))))),
+    hoerbar('.en', x.en, x.de, mitWort(x.en, x.w)), h('p.soft.s', {}, x.t), h('div.row.wrap', {}, markKnopf(x.w, x.en, x.de), h('button.mini', { onclick: () => (n ? klangUeben('home') : spiele('klang')) }, icon('wave'), n ? `${n} gemerkte üben` : 'Mehr davon')));
+}
+
 function phrase(einsetzen) {
   const aus = h('div', { style: 'display:grid;gap:10px', 'aria-live': 'polite' });
   const los = async (t) => {
@@ -940,8 +1056,8 @@ function feedback(t, text, sek, d, w, schnitt, alt) {
   voll(kopf(t.title, () => gehe('talk'), xpAnzeige()), rumpf(neu && alt && konfetti(), h('div.mitte', { style: 'gap:4px' }, gross, h('p.soft', {}, alt ? (diff > 0.05 ? `${diff.toFixed(1).replace('.', ',')} besser als beim letzten Mal` : diff < -0.05 ? 'Etwas unter deinem letzten Versuch' : 'So gut wie beim letzten Mal') : 'von 5')),
     h('div.card', {}, Object.entries(WERTE).map(([k, n]) => h('div.skill', {}, h('div.row', {}, h('span.grow', {}, n), h('b', {}, w[k].toFixed(1).replace('.', ','))), balken(w[k] / 5, n))), !t.write && (tempo || full) ? h('p.soft.s', {}, [tempo && `${tempo} Wörter pro Minute (${tempo < 110 ? 'eher ruhig' : tempo > 165 ? 'recht schnell' : 'gutes Tempo'}).`, full && `${full} ${full === 1 ? 'Füllwort' : 'Füllwörter'}.`].filter(Boolean).join(' ')) : null),
     h('div.card', {}, h('h3', {}, 'Das wirkt'), [].concat(d.plus).slice(0, 3).map((x) => h('div.row.oben_', {}, h('span.dot.on', {}, icon('ok')), h('span', {}, String(x))))),
-    h('div.card', {}, h('h3', {}, 'Das hebt dich eine Stufe'), [].concat(d.fix).slice(0, 4).map((x) => h('div.fixz', {}, h('p.soft', { lang: 'en' }, h('s', {}, String(x.a))), h('p.en', { lang: 'en' }, String(x.b)), h('p.s', {}, String(x.w))))),
-    h('div.card', {}, h('h3', {}, 'Deine Kernstelle, poliert'), h('p.res', { lang: 'en' }, String(d.up)), h('div.row', {}, h('button.mini', { onclick: () => sprich(String(d.up)) }, icon('ton'), 'Anhören'))),
+    h('div.card', {}, h('h3', {}, 'Das hebt dich eine Stufe'), [].concat(d.fix).slice(0, 4).map((x) => h('div.fixz', {}, h('p.soft', { lang: 'en' }, h('s', {}, String(x.a))), hoerbar('.en', String(x.b)), h('p.s', {}, String(x.w))))),
+    h('div.card', {}, h('h3', {}, 'Deine Kernstelle, poliert'), hoerbar('.res', String(d.up))),
     d.neu.length > 0 && h('section.liste', {}, h('div.lk', {}, h('h3.grow', {}, 'Neu in deinen Wörtern')), d.neu.map((v) => wortZeile(v))),
     l && h('section.liste', {}, h('div.lk', {}, h('h3', {}, 'Passt dazu')), zeile('learn', l.title, l.de, marke(l.l), () => lektion(l))),
     h('div.card', {}, h('h3', {}, 'Nächster Versuch'), h('p', {}, String(d.next))), h('button.btn', { onclick: () => vortrag(t, String(d.next)) }, 'Noch mal, besser'), h('button.btn.lite', { onclick: () => gehe('home') }, 'Fertig')));
@@ -951,9 +1067,9 @@ function feedback(t, text, sek, d, w, schnitt, alt) {
 // ---------- Lernen ----------
 const SPIELE = {
   mix: ['Daily Mix', 'Von allem etwas', 'mix'], stil: ['Say it better', 'Blasse Sätze aufwerten', 'pen'], kollok: ['Word Partners', 'Was gehört zusammen?', 'blocks'], spot: ['Spot it', 'Versteckte Fehler finden', 'eye'],
-  paare: ['Lightning', 'Paare auf Zeit', 'bolt'], bau: ['Sentence Builder', 'Sätze aus Kacheln', 'blocks'], echo: ['Echo', 'Hören und nachsprechen', 'wave'], ohr: ['Sharp Ears', 'Hören und schreiben', 'ear'],
+  klang: ['Tricky Words', 'Wie spricht man das?', 'ton'], paare: ['Lightning', 'Paare auf Zeit', 'bolt'], bau: ['Sentence Builder', 'Sätze aus Kacheln', 'blocks'], echo: ['Echo', 'Hören und nachsprechen', 'wave'], ohr: ['Sharp Ears', 'Hören und schreiben', 'ear'],
 };
-const vorrat = (k) => ({ stil: UPGRADES, kollok: COLLOCS, spot: SPOTS, bau: SENTENCES }[k]).concat(S.paket[k] || []);
+const vorrat = (k) => ({ stil: UPGRADES, kollok: COLLOCS, spot: SPOTS, bau: SENTENCES, klang: KLANG }[k]).concat(S.paket[k] || []);
 const schl = (x) => (x.en || x.q || x.s).slice(0, 40);
 // Zuerst, was sie am seltensten gesehen hat, passend zum Niveau
 function waehle(k, n) {
@@ -988,13 +1104,13 @@ function paketKarte(frisch, ok) {
 }
 function lektion(l, zurueck = () => gehe('learn')) {
   voll(kopf('', zurueck, marke(l.l)), rumpf(h('div', {}, h('h1', {}, l.title), h('p.soft.gross', { style: 'margin-top:6px' }, l.de)), h('div.card', {}, h('h3', {}, 'Warum ist das so?'), h('p', {}, l.why)), h('div.card', {}, h('h3', {}, 'So geht es'), l.rule.map((x, i) => h('div.row.oben_', {}, h('span.nr', {}, String(i + 1)), h('span', {}, x)))),
-    h('section.liste', {}, h('div.lk', {}, h('h3', {}, 'Beispiele')), l.ex.map(([en, d]) => h('button.zeile', { onclick: () => sprich(en) }, h('span.grow', {}, h('b', { lang: 'en' }, en), h('span.soft.s', {}, d)), icon('ton', 'chev')))),
+    h('section.liste', {}, h('div.lk', {}, h('h3', {}, 'Beispiele')), l.ex.map(([en, d]) => h('button.zeile', { onclick: () => satzBlatt(en, { de: d }) }, h('span.grow', {}, h('b', { lang: 'en' }, en), h('span.soft.s', {}, d)), icon('ton', 'chev')))),
     h('button.btn', { onclick: () => runde([...misch(l.q), ...l.b.map(([en, de]) => ({ en, de }))], { titel: l.title, zurueckTun: zurueck, nochmal: () => lektion(l, zurueck), ende: (p) => { S.lektionen[l.id] = Math.max(S.lektionen[l.id] || 0, p); } }) }, 'Üben')));
 }
 function spiele(k) {
   if (k === 'comeback') { runde(faellig().slice(0, 10).map((x) => Object.assign(x, { eigen: true })), { titel: 'Comeback', nochmal: faellig().length > 10 ? () => spiele(k) : null }); return; }
   if (k === 'paare') { runde(misch(Object.values(PAIRS)).map(([t, p]) => ({ paare: misch(p).slice(0, 5), t })), { titel: 'Lightning', zeit: true, nochmal: () => spiele(k) }); return; }
-  const items = k === 'mix' ? misch([...waehle('stil', 2), ...waehle('kollok', 2), ...waehle('spot', 2), ...waehle('bau', 2)]) : k === 'echo' || k === 'ohr' ? waehle('bau', 6).map((x) => ({ ...x, art: k })) : waehle(k, 6);
+  const items = k === 'mix' ? misch([...waehle('stil', 2), ...waehle('kollok', 2), ...waehle('spot', 2), ...waehle('bau', 1), ...waehle('klang', 1)]) : k === 'echo' || k === 'ohr' ? waehle('bau', 6).map((x) => ({ ...x, art: k })) : waehle(k, 6);
   runde(items, { titel: SPIELE[k][0], nochmal: () => spiele(k) });
 }
 const nackt = (w) => w.replace(/^[^\w']+|[^\w']+$/g, '');
@@ -1008,8 +1124,8 @@ function runde(items, o) {
   function schritt() {
     streifen.style.width = `${(i / items.length) * 100}%`; scrollTo(0, 0);
     if (i >= items.length) { ende(); return; }
-    const s = items[i], kl = !s.paare && !s.eigen && !s.vok && !s.fest && schl(s); if (kl) S.gesehen[kl] = (S.gesehen[kl] || 0) + 1;
-    (s.vok ? vokabel : s.o ? wahl : s.bad ? spot : s.paare ? paare : s.art === 'echo' ? echo : s.art === 'ohr' ? ohr : bau)(s); beweg(flaeche, [{ transform: 'translateX(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240);
+    const s = items[i], kl = !s.paare && !s.eigen && !s.vok && !s.fest && !s.selbst && schl(s); if (kl) S.gesehen[kl] = (S.gesehen[kl] || 0) + 1;
+    (s.vok ? vokabel : s.selbst ? selbst : s.w && s.en ? knifflig : s.o ? wahl : s.bad ? spot : s.paare ? paare : s.art === 'echo' ? echo : s.art === 'ohr' ? ohr : bau)(s); beweg(flaeche, [{ transform: 'translateX(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240);
   }
   function wahl(s) {
     let zu_ = false; const luecke = s.q.includes('___'), satz = h('p.big', {}); const stil = UPGRADES.includes(s) || (S.paket.stil || []).includes(s);
@@ -1021,8 +1137,27 @@ function runde(items, o) {
     opts.forEach((x) => { x.dataset.t = x.textContent; }); const box = h('div.opts', {}, opts);
     flaeche.replaceChildren(h('p.soft', {}, stil ? 'Welche Fassung ist souveräner?' : luecke ? 'Was passt?' : 'Was stimmt?'), satz, box);
   }
+  // Erst raten, dann hören
+  function knifflig(s) {
+    let fest = false; const richtig = lautschrift(s), hier = () => flaeche.contains(box), vor = async () => { if (await sagTeil(s.w) && hier()) await sprich(s.en); };
+    const box = h('div.opts', {}, misch([richtig, s.o[1], s.o[2]]).map((t) => h('button.opt', { lang: 'en', 'data-t': t, onclick: (e) => {
+      if (fest) return; fest = true; const b = e.currentTarget, ok = t === richtig; box.classList.add('fest'); [...box.children].forEach((x) => { if (x.dataset.t === richtig) x.classList.add('yes'); }); if (ok) huepf(b); else b.classList.add('no');
+      werte(ok, b); setTimeout(() => { if (hier()) vor(); }, 350);
+      antwort(ok, h('p', {}, s.t), h('div.row.wrap', {}, h('button.mini', { onclick: () => sagTeil(s.w) }, icon('ton'), 'Wort'), h('button.mini', { onclick: () => sagTeil(s.w, true) }, 'Langsam'), h('button.mini', { onclick: () => satzBlatt(s.en, { de: s.de }) }, icon('wave'), 'Satz'), markKnopf(s.w, s.en, s.de)));
+    } }, h('span', {}, t))));
+    flaeche.replaceChildren(h('p.soft', {}, 'Wie spricht man das? Die betonte Silbe ist groß.'), h('p.big', { lang: 'en' }, mitWort(s.en, s.w)), h('p.soft', {}, s.de), box);
+  }
+  // Gemerkte Wörter: laut sagen, nachhören, selbst entscheiden
+  function selbst(s) {
+    const x = s.selbst, unten = h('div', { style: 'margin-top:auto;display:grid;gap:10px' }); let fertig = false;
+    const vor = async () => { if (await sagTeil(x.w) && flaeche.contains(unten) && klangKey(x.s) !== klangKey(x.w)) await sprich(x.s); };
+    const ab = (ok) => { if (fertig) return; fertig = true; Stimme.still(); stufe(x, ok); werte(ok, flaeche.querySelector('.big')); if (x.fach >= 4) { toast(`„${x.w}“ sitzt.`); x.m = 0; if (x.n < 2) delete S.aus[klangKey(x.w)]; } sichern(); setTimeout(() => { if (flaeche.contains(unten)) { i++; schritt(); } }, 420); };
+    const tipp = kennKlang(x.w) ? { silben: lautschrift(kennKlang(x.w)), tipp: kennKlang(x.w).t } : x.tipp;
+    unten.append(h('button.btn', { onclick: () => { zaehle('say'); vor(); unten.replaceChildren(tipp ? h('div.card', {}, h('b', { lang: 'en' }, tipp.silben), h('p.soft.s', {}, tipp.tipp)) : '', h('div.row.wrap', {}, h('button.pill', { onclick: vor }, icon('ton'), 'Noch mal'), h('button.pill', { onclick: () => sagTeil(x.w, true) }, 'Langsam')), h('button.btn', { onclick: () => ab(true) }, icon('ok'), 'Klang bei mir genauso'), h('button.btn.lite', { onclick: () => ab(false) }, 'Noch unsicher')); } }, icon('ton'), 'Jetzt anhören'));
+    flaeche.replaceChildren(h('p.soft', {}, 'Sag es laut. Dann hör nach.'), h('p.big', { lang: 'en' }, mitWort(x.s, x.w)), x.de ? h('p.soft', {}, x.de) : '', unten);
+  }
   function vokabel(s) {
-    const v = s.vok, zeig = () => [h('p.res', { lang: 'en' }, v.en), h('p', {}, v.de), v.ex && h('p.s.soft', { lang: 'en' }, v.ex)], esc = v.en.replace(/^(to|a|an|the) /, '');
+    const v = s.vok, zeig = () => [h('p.res', { lang: 'en' }, v.en), h('p', {}, v.de), v.ex && hoerbar('.s.soft', v.ex), h('div.row', {}, markKnopf(v.en, v.ex, v.de))], esc = v.en.replace(/^(to|a|an|the) /, '');
     if (v.fach < 2) { // Erst wiedererkennen
       const andere = misch([...S.vok.filter((x) => x !== v).map((x) => x.de), ...PAIRS.bedeutung[1].map((x) => x[1])]).filter((x) => gleich(x) !== gleich(v.de)).slice(0, 2); let fest = false;
       const box = h('div.opts', {}, misch([v.de, ...andere]).map((t) => h('button.opt', { onclick: (e) => { if (fest) return; fest = true; const b = e.currentTarget, ok = t === v.de; box.classList.add('fest'); [...box.children].forEach((x) => { if (x.dataset.t === v.de) x.classList.add('yes'); }); if (!ok) b.classList.add('no'); else huepf(b); stufe(v, ok); werte(ok, b); sprich(v.en); antwort(ok, ...zeig()); }, 'data-t': t }, h('span', {}, t))));
@@ -1042,18 +1177,18 @@ function runde(items, o) {
     const k = kacheln(s.en, { extra: andere, fertig: (erst, ok) => {
       if (erst) { gut++; folge++; punkte(2); funken(k); } else folge = 0;
       if (s.eigen) stufe(s, erst);
-      zaehle('fixed'); sprich(s.en); antwort(erst, h('b', {}, erst ? 'Auf Anhieb richtig.' : ok ? 'Geschafft.' : 'So geht der Satz:'), h('p.res', { lang: 'en' }, s.en));
+      zaehle('fixed'); sprich(s.en); antwort(erst, h('b', {}, erst ? 'Auf Anhieb richtig.' : ok ? 'Geschafft.' : 'So geht der Satz:'), hoerbar('.res', s.en, s.de));
     } }); flaeche.replaceChildren(h('p.soft', {}, 'Bau den Satz auf Englisch'), h('p.big', {}, s.de), k);
   }
   function echo(s) {
     const aus = h('div', { style: 'display:grid;gap:12px', 'aria-live': 'polite' }); let n = 0;
-    flaeche.replaceChildren(h('p.soft', {}, 'Hör zu und sprich nach'), h('p.big', { lang: 'en' }, s.en), h('p.soft', {}, s.de), h('div.row', {}, h('button.pill', { onclick: () => sprich(s.en) }, icon('ton'), 'Anhören'), h('button.pill', { onclick: () => sprich(s.en, true) }, 'Langsam')), aus,
+    flaeche.replaceChildren(h('p.soft', {}, 'Hör zu und sprich nach'), hoerbar('.big', s.en, s.de), h('p.soft', {}, s.de), h('div.row', {}, h('button.pill', { onclick: () => sprich(s.en) }, icon('ton'), 'Anhören'), h('button.pill', { onclick: () => sprich(s.en, true) }, 'Langsam')), aus,
       h('div', { style: 'margin-top:auto' }, eingabe({ platz: 'Sprich den Satz nach', direkt: true, senden: (t, laut) => { n++; const v = vergleiche(s.en, t), ok = v.anteil >= 0.85; if (laut) hoerCheck(v, s.en, s.de); if (n === 1) werte(ok, aus); else klang(v.genau ? 'gut' : 'nein'); zaehle('say'); const k = h('div.verdict.' + (ok ? 'gut' : 'fast'), {}, h('p.res', { lang: 'en' }, reihe(v.soll, 'u')), h('b', {}, urteil(v))); aus.replaceChildren(k, weiter()); plopp(k); } }))); sprich(s.en);
   }
   function ohr(s) {
     const pl = h('button.play', { 'aria-label': 'Anhören', onclick: () => { huepf(pl); sprich(s.en); } }, icon('ton'));
     flaeche.replaceChildren(h('p.soft', {}, 'Was hörst du?'), pl, h('button.pill', { style: 'align-self:center', onclick: () => sprich(s.en, true) }, 'Langsam'));
-    const e = eingabe({ platz: 'Tippe den Satz ab', senden: (t) => { const v = vergleiche(s.en, t); werte(v.genau, pl); e.remove(); antwort(v.genau, h('p.res', { lang: 'en' }, reihe(v.soll, 'u')), h('p', {}, s.de), !v.genau && h('p.s.soft', {}, 'Von dir: ' + t)); } }); flaeche.append(e); sprich(s.en);
+    const e = eingabe({ platz: 'Tippe den Satz ab', senden: (t) => { const v = vergleiche(s.en, t); werte(v.genau, pl); e.remove(); antwort(v.genau, hoerbar('.res', s.en, s.de, reihe(v.soll, 'u')), h('p', {}, s.de), !v.genau && h('p.s.soft', {}, 'Von dir: ' + t)); } }); flaeche.append(e); sprich(s.en);
   }
   function paare(s) {
     let wahl_ = null, offen = s.paare.length, patzer = 0;
@@ -1070,7 +1205,7 @@ function runde(items, o) {
     const alles = gut === items.length, p = gut / items.length; let zusatz = '';
     if (o.zeit) { const sek = Math.round((Date.now() - t0) / 1000), alt = S.rekord; if (!alt || sek < alt) S.rekord = sek; zusatz = `${sek} Sekunden. ` + (!alt || sek < alt ? 'Neuer Rekord.' : `Dein Rekord: ${alt}.`); }
     if (o.ende) { o.ende(p); if (p >= 0.8) punkte(6); } else if (alles) punkte(4); zaehle('lernen'); if (alles) zaehle('perfect'); sichern(); klang('sieg');
-    voll(h('div.fin', {}, alles && konfetti(), bot(alles ? 'jubel' : 'froh'), h('h1', {}, alles ? 'Flawless.' : p >= 0.5 ? 'Well done.' : 'Keep going.'), h('p.soft', {}, zusatz || `${gut} von ${items.length} auf Anhieb richtig.`),
+    voll(h('div.fin', {}, alles && konfetti(), bot(alles ? 'jubel' : 'froh'), h('h1', {}, alles ? 'Flawless.' : p >= 0.5 ? 'Well done.' : 'Keep going.'), h('p.soft', {}, zusatz || `${gut} von ${items.length} ${o.wort || 'auf Anhieb richtig'}.`),
       h('div.card', {}, h('div.row', {}, h('span.grow', {}, 'Heute'), h('b', {}, `${tag().xp} von ${TAGESMAX}`)), balken(tag().xp / TAGESMAX, 'Punkte heute')), h('div.unten', {}, o.nochmal && h('button.btn', { onclick: o.nochmal }, 'Noch eine Runde'), h('button.btn' + (o.nochmal ? '.lite' : ''), { onclick: zurueck }, 'Fertig')))); plopp($('.fin .bot'), 60);
   }
   schritt();
@@ -1091,15 +1226,15 @@ function tippText(t) {
   return h('p.tippbar', { lang: 'en', onclick: (e) => { const w = e.target.closest('.w'); if (w) { klang('tick'); S.tippWort = true; wortBlatt(nackt(w.textContent), t); } } }, t.split(/(\s+)/).map((x) => (/[a-z]/i.test(x) ? h('span.w', {}, x) : x)));
 }
 const kraft = (f) => h('span.kraft', { role: 'img', 'aria-label': `Stärke ${f} von 5` }, [1, 2, 3, 4, 5].map((i) => h('i' + (i <= f ? '.an' : ''))));
-const wortZeile = (v) => zeile(null, v.en, v.de, kraft(v.fach), () => wortBlatt(v.en));
+const wortZeile = (v) => zeile(null, v.en, v.de, [markiert(v.en) && icon('flagge', 'gemerkt'), kraft(v.fach)], () => wortBlatt(v.en));
 function wortBlatt(wort, satz) {
   const aus = h('div', { style: 'display:grid;gap:12px' });
-  const zeig = (v, neu) => aus.replaceChildren(h('p.big', { lang: 'en' }, v.en), h('p.gross', {}, v.de), v.note && h('p.soft', {}, v.note), v.ex && h('div.card', {}, h('p.en', { lang: 'en' }, v.ex)),
-    h('div.row.wrap', {}, h('button.pill', { onclick: () => sprich(v.en) }, icon('ton'), 'Anhören'), h('button.pill', { onclick: () => echoBlatt(v.ex || v.en, v.de) }, icon('mic'), 'Nachsprechen'), h('button.pill', { onclick: () => { S.vok = S.vok.filter((x) => x !== v); sichern(); zu(); if (!$('#tabs').hidden) zeichne(); toast('Entfernt.'); } }, icon('muell'), 'Entfernen')),
+  const zeig = (v, neu) => aus.replaceChildren(h('p.big', { lang: 'en' }, v.en), h('p.gross', {}, v.de), v.note && h('p.soft', {}, v.note), v.ex && h('div.card', {}, hoerbar('.en', v.ex)),
+    h('div.row.wrap', {}, h('button.pill', { onclick: () => sagTeil(v.en) }, icon('ton'), 'Anhören'), h('button.pill', { onclick: () => sagTeil(v.en, true) }, 'Langsam'), markKnopf(v.en, v.ex || satz, v.de), h('button.pill', { onclick: () => echoBlatt(v.ex || v.en, v.de) }, icon('mic'), 'Nachsprechen'), h('button.pill', { onclick: () => { S.vok = S.vok.filter((x) => x !== v); sichern(); zu(); if (!$('#tabs').hidden) zeichne(); toast('Entfernt.'); } }, icon('muell'), 'Entfernen')),
     h('div.row', {}, h('span.soft.s.grow', {}, neu ? 'Liegt jetzt in deinen Wörtern.' : v.am <= heute() ? 'Heute zum Wiederholen dran.' : `Wieder dran am ${new Date(v.am + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}.`), kraft(v.fach)));
   const los = async () => {
     const da = finde(wort); if (da) { zeig(da); return; }
-    aus.replaceChildren(punkteLaden());
+    aus.replaceChildren(h('p.big', { lang: 'en' }, wort), h('div.row.wrap', {}, h('button.pill', { onclick: () => sagTeil(wort) }, icon('ton'), 'Anhören'), h('button.pill', { onclick: () => sagTeil(wort, true) }, 'Langsam'), markKnopf(wort, satz && saetze(satz).find((x) => x.includes(wort)))), punkteLaden());
     try {
       const d = await Claude.frage(`Ein kompaktes Lernwörterbuch für eine Deutsche (Englisch ${S.stufe}). Gehört das Wort im Satz zu einer festen Wendung oder einem Phrasal Verb, nimm die ganze Wendung.`, `Wort: ${wort}${satz ? `\nSatz: ${satz}` : ''}`, { en: 'Grundform oder ganze Wendung', de: 'treffendste Übersetzung in diesem Zusammenhang, höchstens drei Varianten', note: 'Nuance, Tonlage oder typische Falle auf Deutsch, höchstens 14 Wörter', ex: 'neuer kurzer Beispielsatz, der en wörtlich enthält' });
       const alt = finde(d.en), v = alt || merkeWort(d); sichern(); if (!v) throw new Error('Dazu habe ich nichts gefunden.'); zeig(v, !alt); if (!alt) klang('gut');
@@ -1114,14 +1249,20 @@ function woerterSeite() {
   if (wortArt === 'muster') return [kopfzeile('Wörter'), seg, h('p.soft', {}, 'Fehler, die öfter vorkommen. Plauder merkt sie sich und baut sie gezielt in eure Gespräche ein.'),
     m.length ? h('section.liste', {}, h('div.lk', {}, h('h3', {}, 'Daran arbeitet ihr')), m.map((x) => zeile(null, x.name, x.bsp[0] ? x.bsp[0][1] : 'Aus eurem Kennenlernen', h('span.marke', {}, `${x.n}×`), () => musterBlatt(x)))) : h('div.card', {}, h('p', {}, 'Noch keine Muster. Nach den ersten Gesprächen stehen hier deine typischen Stolperstellen.')),
     ok.length > 0 && h('section.liste', {}, h('div.lk', {}, h('h3', {}, 'Im Griff')), ok.map((x) => zeile(h('span.dot.on', {}, icon('ok')), x.name, 'Seit 40 Sätzen nicht mehr passiert', null, () => musterBlatt(x))))];
-  if (wortArt === 'aus') return [kopfzeile('Wörter'), seg, h('p.soft', {}, 'Wörter, die die Spracherkennung beim Nachsprechen mehrmals nicht verstanden hat. Das ist ein Hinweis, kein Urteil.'),
-    aus.length > 0 && h('button.btn', { onclick: () => runde([...new Map(aus.map(([, x]) => [x.s, { en: x.s, de: x.de, art: 'echo', fest: true }])).values()].slice(0, 6), { titel: 'Aussprache', zurueck: 'woerter' }) }, 'Aussprache üben'),
-    aus.length ? h('section.liste', {}, aus.slice(0, 60).map(([w, x]) => zeile('wave', w, x.s, h('span.marke', {}, `${x.n}×`), () => echoBlatt(x.s, x.de)))) : h('div.card', {}, h('p', {}, 'Noch nichts. Sprich im Echo oder bei Korrekturen Sätze nach, dann füllt sich die Liste.'))];
+  if (wortArt === 'aus') {
+    const g = markierte(), oft = aus.filter(([, x]) => !x.m), dran = klangDran().length, frei = h('input', { id: 'khoer', placeholder: 'Wort oder Satz eintippen', maxLength: 200, lang: 'en', autocapitalize: 'off', autocomplete: 'off', spellcheck: false, 'aria-label': 'Wort oder Satz zum Anhören' }), los = () => { const t = frei.value.trim(); if (t) satzBlatt(t); else frei.focus(); };
+    frei.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); los(); } };
+    return [kopfzeile('Wörter'), seg, h('div.say', {}, frei, h('button.mic.klein_', { 'aria-label': 'Anhören', onclick: los }, icon('ton'))),
+      g.length > 0 ? h('section.liste', {}, h('div.lk', {}, h('h3.grow', {}, 'Von dir gemerkt'), h('span.soft.s', {}, dran ? `${dran} heute dran` : 'Heute nichts dran')), g.slice(0, 80).map((x) => zeile(null, x.w, klangKey(x.s) === klangKey(x.w) ? x.de : x.s, kraft(x.fach), () => satzBlatt(x.s, { de: x.de, wort: x.w })))) : h('div.card', {}, h('h3', {}, 'Unsicher, wie etwas klingt?'), h('p.soft', {}, 'Tippe in Gesprächen auf einen Satz, hör ihn dir an und markiere Wörter mit „Bin unsicher“. Sie sammeln sich hier.')),
+      g.length > 0 && h('button.btn', { onclick: () => klangUeben('woerter') }, 'Gemerkte üben'),
+      h('section.liste', {}, S.letztes && zeile('talk', 'Letztes Gespräch nachhören', S.letztes.titel, null, nachhoerBlatt), zeile('ton', 'Tricky Words', 'Sechs Wörter, die anders klingen, als sie aussehen', null, () => spiele('klang'))),
+      oft.length > 0 && h('section.liste', {}, h('div.lk', {}, h('h3', {}, 'Beim Nachsprechen öfter nicht erkannt')), oft.slice(0, 40).map(([w, x]) => zeile('wave', w, x.s, h('span.marke', {}, `${x.n}×`), () => satzBlatt(x.s, { de: x.de, wort: w }))))];
+  }
   const liste = h('div'), fest = S.vok.filter((v) => v.fach >= 4).length;
   const male_ = () => { const q = wortSuche.toLowerCase(), l = S.vok.filter((v) => !q || (v.en + ' ' + v.de).toLowerCase().includes(q)); liste.replaceChildren(l.length ? h('section.liste', {}, l.slice(0, 200).map(wortZeile)) : h('p.soft', { style: 'padding:8px 4px' }, 'Kein Treffer in deinen Wörtern.')); };
   const suche = h('input', { id: 'wsuche', type: 'search', value: wortSuche, placeholder: 'Suchen', 'aria-label': 'Wörter durchsuchen', oninput: (e) => { wortSuche = e.target.value; male_(); } });
   const neu = h('input', { id: 'wneu', placeholder: 'Neues Wort nachschlagen', maxLength: 60, 'aria-label': 'Neues Wort' }), dazu = () => { const t = neu.value.trim(); if (!t) { neu.focus(); return; } wortBlatt(t); neu.value = ''; };
-  neu.onkeydown = (e) => { if (e.key === 'Enter') dazu(); };
+  neu.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } };
   if (S.vok.length) male_();
   return [kopfzeile('Wörter'), seg, allesFaellig() > 0 && wiederholKarte(), S.vok.length > 0 ? h('div.row', {}, h('span.grow.soft', {}, `${S.vok.length} ${S.vok.length === 1 ? 'Wort' : 'Wörter'}, ${fest} ${fest === 1 ? 'sitzt' : 'sitzen'} fest`)) : h('div.leer', {}, h('div.klein', {}, bot('froh')), h('h2', {}, 'Noch keine Wörter'), h('p.soft', {}, 'Sie sammeln sich beim Reden von selbst: Wörter, die dir fehlten oder nicht ganz passten. Im Chat kannst du auch jedes Wort antippen.')),
     verbunden() && h('div.say', {}, neu, h('button.mic.klein_', { 'aria-label': 'Wort hinzufügen', onclick: dazu }, icon('plus'))), S.vok.length > 7 && suche, S.vok.length > 0 && liste];

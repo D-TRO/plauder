@@ -8,3 +8,4 @@ Englisch-App (PWA ohne Build-Schritt), läuft über GitHub Pages: https://d-tro.
 - `ohr/` und `stimme/` werden dauerhaft zwischengespeichert. Nach Änderungen dort in `sw.js` die Namen `plauder-ohr-N` bzw. `plauder-stimme-N` hochzählen.
 - Repository und Seite sind öffentlich: keine API-Schlüssel, keine Namen, keine persönlichen Angaben.
 - `content.js` Inhalte, `claude.js` Zugang und Anfragen, `voice.js` Hören und Sprechen, `app.js` Oberfläche und Regeln.
+- Aussprache: Plauder bewertet sie nie, Claude hört keinen Ton. `satzBlatt` (app.js) lässt Sätze ganz, in Teilen oder wortweise anhören, Gemerktes liegt in `S.aus` mit `m: 1`. Neue Wörter in `KLANG` (content.js) nur, wenn die Stimme sie richtig spricht.
