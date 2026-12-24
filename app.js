@@ -1,5 +1,5 @@
 {
-const VERSION = '2026.12.23-1'; // muss zu version.json passen, beides setzt ausrollen.sh
+const VERSION = '2026.12.24-1'; // muss zu version.json passen, beides setzt ausrollen.sh
 let neueVersion = '', gefragt = 0;
 // ---------- Spielregeln ----------
 // Rund 5 Punkte pro Minute. Ein Tag zählt bis etwa eine Stunde, eine Woche bis etwa fünf.
@@ -1226,6 +1226,7 @@ function profil() {
     Claude.imArtifact ? h('div.card', {}, h('h3', {}, 'Claude'), h('p', {}, 'Hier läuft Plauder über das Claude-Konto, mit dem du angemeldet bist.'))
       : h('div.card', {}, h('h3', {}, 'Claude'), verbrauch(),
         h('label.o', {}, h('input', { type: 'radio', name: 'z', checked: !eigen, onchange: () => { Claude.setze({ aktiv: 'geschenkt' }); profil(); } }), h('span', {}, `Geschenkt von ${S.geber.name}`, h('span.soft.s.b', {}, z.geschenkt ? 'Verbunden' : `Noch nicht eingerichtet, das macht ${S.geber.name}`))),
+        !eigen && !z.geschenkt && h('button.btn.lite', { onclick: geberTor }, icon('lock'), 'Schlüssel eintragen'),
         h('label.o', {}, h('input', { type: 'radio', name: 'z', checked: eigen, onchange: () => { Claude.setze({ aktiv: 'eigen' }); profil(); } }), h('span', {}, 'Mein eigener Claude', h('span.soft.s.b', {}, 'Über deinen Schlüssel von platform.claude.com'))), eigen && schluessel('eigen', 'Dein API-Schlüssel')),
     S.fakten.length > 0 && h('section.liste', {}, h('div.lk', {}, h('h3', {}, 'Was Plauder über dich weiß')), S.fakten.map((f) => h('div.zeile', {}, h('span.grow', { lang: 'en' }, f), h('button.ic.f', { 'aria-label': `„${f}“ vergessen`, onclick: (e) => { S.fakten = S.fakten.filter((x) => x !== f); sichern(); e.currentTarget.closest('.zeile').remove(); } }, icon('x'))))),
     !Claude.imArtifact && h('div.card', {}, h('h3', {}, 'Sicherung'), h('p.soft.s', {}, `Punkte, Wörter und Muster liegen nur auf diesem Handy. ${S.gesichert ? 'Zuletzt gesichert am ' + new Date(S.gesichert + 'T12:00').toLocaleDateString('de-DE') + '.' : 'Noch nie gesichert.'} Speichere die Datei zum Beispiel in iCloud Drive.`), h('div.row', {}, h('button.btn.lite', { onclick: sicherungMachen }, 'Sichern'), h('button.btn.lite', { onclick: sicherungLaden }, 'Einspielen'))),
