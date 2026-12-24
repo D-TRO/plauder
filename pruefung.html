@@ -1,13 +1,14 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Prüfung</title><pre id="o">laedt</pre>
+<script src="pruefung-woerter.js"></script>
 <script type="module">
 const o=document.getElementById('o'),W=(s)=>{o.textContent+='\n'+s};
 import {PhononTTS} from './stimme/index.js';
-const L=['receipt','schedule','colonel','hierarchy','queue','comfortable','thorough','subtle','entrepreneur','clothes','vegetable','island','debt','determine','asthma','I','though','months','purchase','liaison','mortgage','sovereign','in the meantime','as soon as possible','before the meeting','I was wondering whether'];
+const L=KLANG.map(x=>x.w);
 try{
 const w=new Worker('ohr/worker.js');let auf=null;w.onmessage=({data:m})=>{if(m.t==='fertig'&&auf){auf(m.x);auf=null}else if(m.t==='bereit')W('ohr bereit');else if(m.t==='fehler')W('ohrfehler '+m.m)};w.postMessage({t:'lade'});
 const t=await PhononTTS.load({lang:'en',threads:1,device:'cpu'});await t.addVoice('freya','https://huggingface.co/gradium/phonon-voices/resolve/main/voices/GgfEkEJtxZR7gnpy.safetensors');W('stimme bereit '+t.sampleRate);
 const hoer=(x,sr)=>new Promise(r=>{auf=r;setTimeout(()=>{if(auf===r){auf=null;r('(zeit)')}},25000);w.postMessage({t:'an'});const st=()=>{const s=new Float32Array(sr*.7);for(let i=0;i<s.length;i++)s[i]=(Math.random()-.5)*.002;return s};const g=[st(),x,st()];for(const q of g)for(let i=0;i<q.length;i+=2048){const d=q.slice(i,i+2048);w.postMessage({t:'pcm',d,sr},[d.buffer])}w.postMessage({t:'stop'})});
 const rand=(x,sr)=>{let a=0,b=x.length-1;while(a<b&&Math.abs(x[a])<.01)a++;while(b>a&&Math.abs(x[b])<.01)b--;return [(a/sr).toFixed(2),((b-a)/sr).toFixed(2)]};
-for(const s of L){let z=s.padEnd(24);for(const v of [s,s[0].toUpperCase()+s.slice(1)+'.']){const t0=performance.now(),x=await t.synth(v,{voice:'freya'}),ms=Math.round(performance.now()-t0),r=rand(x,t.sampleRate);const h=await hoer(x.slice(),t.sampleRate);z+=` | ${(x.length/t.sampleRate).toFixed(2)}s rede ${r[1]} ab ${r[0]} ${ms}ms "${h}"`}W(z)}
+let zeile='';let nr=0;for(const s of L){const x=await t.synth(s,{voice:'freya'}),r=rand(x,24000);const p=new Float32Array(x.length*2+12000);p.set(x);p.set(x,x.length+6000);const y=await t.synth('She said '+s+' again.',{voice:'freya'});zeile+=`${s} (${r[1]}s) "${await hoer(p,24000)}" / "${await hoer(y.slice(),24000)}"   ||   `;if(++nr%3===0){W(zeile);zeile=''}}
 W('ENDE');}catch(e){W('FEHLER '+(e&&e.stack||e))}
 </script>
